@@ -31,6 +31,7 @@
       ../../profiles/ddns.nix
       #../../profiles/matrix.nix
       ../../profiles/mail.nix
+      ../../profiles/minecraft.nix
     ];
 
   boot.loader.grub.enable = true;

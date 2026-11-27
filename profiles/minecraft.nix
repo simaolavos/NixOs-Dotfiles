@@ -1,0 +1,118 @@
+{ inputs, pkgs, lib, ... }:
+let
+  # ── Players ────────────────────────────────────────────────
+  # To add someone: put their exact in-game name here and rebuild.
+  # (Names are case-sensitive.)
+  players = [
+    "GalinhaTurquesa"
+  ];
+
+  # Offline-mode UUID, same as Java's UUID.nameUUIDFromBytes("OfflinePlayer:<name>").
+  offlineUUID = name:
+    let
+      h = builtins.hashString "md5" "OfflinePlayer:${name}";
+      c = i: builtins.substring i 1 h;
+      variant = { "0"="8"; "1"="9"; "2"="a"; "3"="b"; "4"="8"; "5"="9"; "6"="a"; "7"="b";
+                  "8"="8"; "9"="9"; "a"="a"; "b"="b"; "c"="8"; "d"="9"; "e"="a"; "f"="b"; };
+      s = a: b: builtins.substring a b h;
+    in "${s 0 8}-${s 8 4}-3${s 13 3}-${variant.${c 16}}${s 17 3}-${s 20 12}";
+in
+{
+  imports = [ inputs.nix-minecraft.nixosModules.minecraft-servers ];
+  nixpkgs.overlays = [ inputs.nix-minecraft.overlay ];
+
+  services.minecraft-servers = {
+    enable = true;
+    eula = true;
+    openFirewall = true; # 25565/tcp — router forwards it to 192.168.1.88
+
+    servers.main = {
+      enable = true;
+      # Don't start on boot. Start/stop by hand:
+      #   sudo systemctl start minecraft-server-main
+      #   sudo systemctl stop  minecraft-server-main
+      autoStart = false;
+
+      package = pkgs.fabricServers.fabric-26_3;
+      jvmOpts = "-Xms1G -Xmx3G";
+
+      whitelist = lib.genAttrs players offlineUUID;
+
+      serverProperties = {
+        motd = "zeno";
+        max-players = 3;
+        server-port = 25565;
+        difficulty = "normal";
+        gamemode = "survival";
+        # Off so friends with non-premium clients can join.
+        # EasyAuth makes everyone /register and /login with a password,
+        # so nobody can join using someone else's name.
+        online-mode = false;
+        white-list = true;
+        enforce-whitelist = true;
+      };
+
+      symlinks.mods = pkgs.linkFarmFromDrvs "mods" [
+        (pkgs.fetchurl {
+          url = "https://cdn.modrinth.com/data/P7dR8mSH/versions/lPHkrIVF/fabric-api-0.167.0%2B26.3.jar";
+          sha512 = "c01532a9a46ae90f83fb57de265e884bbb46106a844e6d9db21d08d1713f360e0a987255d5d965697465fe3910798af6c5dcf64ed3d34e85064ca41b7bff3d20";
+        })
+        (pkgs.fetchurl {
+          url = "https://cdn.modrinth.com/data/aZj58GfX/versions/tg9zq3cP/easyauth-mc26.3-3.5.2.jar";
+          sha512 = "3aab89fea548ad83fbb0703ac6824a90053a8bfc6adbf431287a69ea1110c1f1bf309d019c8fbc6d2ab1dbd9034d3b570b3c0879fbd0b5bf9575c215131cc5a6";
+        })
+      ];
+    };
+  };
+
+  # `mc` helper: mc start|stop|restart|status|console|logs|cmd <command>|players
+  environment.systemPackages = [
+    (pkgs.writeShellApplication {
+      name = "mc";
+      runtimeInputs = with pkgs; [ tmux systemd coreutils gnugrep ];
+      text = ''
+        unit=minecraft-server-main
+        sock=/run/minecraft/main.sock
+        sudo=""; [ "$(id -u)" -eq 0 ] || sudo=sudo
+
+        send() { $sudo tmux -S "$sock" send-keys "$*" Enter; }
+        running() { systemctl is-active --quiet "$unit"; }
+
+        case "''${1:-help}" in
+          start)   $sudo systemctl start "$unit" && echo "Minecraft a arrancar… (mc logs para ver)";;
+          stop)    $sudo systemctl stop "$unit" && echo "Minecraft desligado.";;
+          restart) $sudo systemctl restart "$unit" && echo "Minecraft a reiniciar…";;
+          status)  systemctl status "$unit" --no-pager -n 0;;
+          console)
+            running || { echo "O servidor está desligado (mc start)."; exit 1; }
+            echo "Para sair sem desligar: Ctrl+b e depois d"; sleep 1
+            $sudo tmux -S "$sock" attach;;
+          logs)    journalctl -u "$unit" -f -n 50 --no-pager;;
+          cmd)
+            shift
+            [ $# -gt 0 ] || { echo "uso: mc cmd <comando>   ex: mc cmd op GalinhaTurquesa"; exit 1; }
+            running || { echo "O servidor está desligado."; exit 1; }
+            send "$*"; sleep 1
+            journalctl -u "$unit" -n 3 --no-pager -o cat;;
+          players)
+            running || { echo "O servidor está desligado."; exit 1; }
+            send list; sleep 1
+            journalctl -u "$unit" -n 5 --no-pager -o cat | grep -i "players online" || true;;
+          *)
+            cat <<USAGE
+        uso: mc <comando>
+          start      liga o servidor
+          stop       desliga o servidor
+          restart    reinicia o servidor
+          status     mostra se está ligado
+          console    abre a consola (sair: Ctrl+b, d)
+          logs       segue os logs ao vivo (sair: Ctrl+c)
+          players    quem está online
+          cmd <...>  manda um comando, ex: mc cmd op GalinhaTurquesa
+        USAGE
+            ;;
+        esac
+      '';
+    })
+  ];
+}

@@ -7,6 +7,6 @@
   services.cloudflare-dyndns = {
     enable = true;
     apiTokenFile = config.age.secrets.cloudflare-ddns-token.path;
-    domains = [ "photos.sslavos.com" ];
+    domains = [ "photos.sslavos.com" "mc.sslavos.com" ];
   };
 }

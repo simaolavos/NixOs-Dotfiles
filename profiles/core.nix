@@ -46,6 +46,7 @@
     wget
     git
     unzip
+    claude-code
     gnumake
     gcc
     man-pages

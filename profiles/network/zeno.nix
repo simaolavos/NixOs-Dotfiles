@@ -5,7 +5,7 @@
 
     networkmanager.enable = true;
 
-    interfaces.enp4s0 = {
+    interfaces.enp0s25 = {
       ipv4 = {
         addresses = [{
           address = "192.168.1.88";
