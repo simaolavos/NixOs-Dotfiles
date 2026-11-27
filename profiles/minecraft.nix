@@ -33,7 +33,8 @@ in
       #   sudo systemctl stop  minecraft-server-main
       autoStart = false;
 
-      package = pkgs.fabricServers.fabric-26_3;
+      # 26.x needs Java 25; nix-minecraft still defaults to 21 for this one.
+      package = pkgs.fabricServers.fabric-26_3.override { jre_headless = pkgs.jdk25_headless; };
       jvmOpts = "-Xms1G -Xmx3G";
 
       whitelist = lib.genAttrs players offlineUUID;
@@ -48,6 +49,7 @@ in
         # EasyAuth makes everyone /register and /login with a password,
         # so nobody can join using someone else's name.
         online-mode = false;
+        enforce-secure-profile = false; # required by EasyAuth for offline players
         white-list = true;
         enforce-whitelist = true;
       };
