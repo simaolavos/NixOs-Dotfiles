@@ -1,4 +1,4 @@
-{ inputs, pkgs, lib, ... }:
+{ inputs, config, pkgs, lib, ... }:
 let
   # ── Players ────────────────────────────────────────────────
   # To add someone: put their exact in-game name here and rebuild.
@@ -85,6 +85,7 @@ in
       text = ''
         unit=minecraft-server-main
         sock=/run/minecraft/main.sock
+        dir=${config.services.minecraft-servers.dataDir}/main
         sudo=""; [ "$(id -u)" -eq 0 ] || sudo=sudo
 
         send() { $sudo tmux -S "$sock" send-keys "$*" Enter; }
@@ -106,6 +107,34 @@ in
             running || { echo "O servidor está desligado."; exit 1; }
             send "$*"; sleep 1
             journalctl -u "$unit" -n 3 --no-pager -o cat;;
+          reset)
+            # Wipe the world (all dimensions), start fresh, pre-generate with Chunky.
+            radius="''${2:-2000}"
+            case "$radius" in *[!0-9]*|"") echo "Raio inválido: $radius"; exit 1;; esac
+            echo "Isto APAGA o mundo (overworld, nether e end) para sempre e gera um novo."
+            echo "Depois pré-gera um raio de $radius blocos à volta do spawn."
+            read -rp "Escreve 'apagar' para confirmar: " ans
+            [ "$ans" = apagar ] || { echo "Cancelado."; exit 1; }
+
+            $sudo systemctl stop "$unit"
+            $sudo rm -rf "$dir/world" "$dir/config/chunky/tasks"
+            since="$(date '+%Y-%m-%d %H:%M:%S')"
+            $sudo systemctl start "$unit"
+
+            echo "A gerar o mundo novo…"
+            ready() { journalctl -u "$unit" --since "$since" -o cat --no-pager | grep 'Done (' >/dev/null; }
+            for _ in $(seq 300); do
+              ready && break
+              running || { echo "O servidor foi abaixo. Vê: mc logs"; exit 1; }
+              sleep 1
+            done
+            ready || { echo "O servidor não arrancou em 5 min. Vê: mc logs"; exit 1; }
+
+            send "chunky spawn"; sleep 1
+            send "chunky radius $radius"; sleep 1
+            send "chunky start"; sleep 2
+            journalctl -u "$unit" -n 4 --no-pager -o cat
+            echo "Pré-geração a correr. Progresso: mc logs  |  pausar: mc cmd chunky pause";;
           players)
             running || { echo "O servidor está desligado."; exit 1; }
             send list; sleep 1
@@ -121,6 +150,7 @@ in
           logs       segue os logs ao vivo (sair: Ctrl+c)
           players    quem está online
           cmd <...>  manda um comando, ex: mc cmd op GalinhaTurquesa
+          reset [r]  APAGA o mundo, cria um novo e pré-gera raio r (padrão 2000)
         USAGE
             ;;
         esac
