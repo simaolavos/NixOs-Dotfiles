@@ -63,6 +63,16 @@ in
           url = "https://cdn.modrinth.com/data/aZj58GfX/versions/tg9zq3cP/easyauth-mc26.3-3.5.2.jar";
           sha512 = "3aab89fea548ad83fbb0703ac6824a90053a8bfc6adbf431287a69ea1110c1f1bf309d019c8fbc6d2ab1dbd9034d3b570b3c0879fbd0b5bf9575c215131cc5a6";
         })
+        # FerriteCore — lower RAM usage (server-side only)
+        (pkgs.fetchurl {
+          url = "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar";
+          sha512 = "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584";
+        })
+        # Chunky — pre-generate chunks: mc cmd chunky radius 2000; mc cmd chunky start
+        (pkgs.fetchurl {
+          url = "https://cdn.modrinth.com/data/fALzjamp/versions/86FKD9qx/Chunky-Fabric-1.5.66.jar";
+          sha512 = "6f0323daa69d61bd3b3fbe9d8b713664d9b7c69182183f8dcff6362b43783639778a96e32215dbfd329588f06b60a5d93656dbb1d391c660db203482aa972d5e";
+        })
       ];
     };
   };
