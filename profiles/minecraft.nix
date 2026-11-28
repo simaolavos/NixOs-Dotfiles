@@ -1,13 +1,10 @@
 { inputs, config, pkgs, lib, ... }:
 let
-  # ── Players ────────────────────────────────────────────────
-  # To add someone: put their exact in-game name here and rebuild.
-  # (Names are case-sensitive.)
   players = [
     "GalinhaTurquesa"
+    "Gouveia19"
   ];
 
-  # Offline-mode UUID, same as Java's UUID.nameUUIDFromBytes("OfflinePlayer:<name>").
   offlineUUID = name:
     let
       h = builtins.hashString "md5" "OfflinePlayer:${name}";
@@ -28,12 +25,8 @@ in
 
     servers.main = {
       enable = true;
-      # Don't start on boot. Start/stop by hand:
-      #   sudo systemctl start minecraft-server-main
-      #   sudo systemctl stop  minecraft-server-main
       autoStart = false;
 
-      # 26.x needs Java 25; nix-minecraft still defaults to 21 for this one.
       package = pkgs.fabricServers.fabric-26_3.override { jre_headless = pkgs.jdk25_headless; };
       jvmOpts = "-Xms1G -Xmx3G";
 
@@ -45,11 +38,8 @@ in
         server-port = 25565;
         difficulty = "normal";
         gamemode = "survival";
-        # Off so friends with non-premium clients can join.
-        # EasyAuth makes everyone /register and /login with a password,
-        # so nobody can join using someone else's name.
         online-mode = false;
-        enforce-secure-profile = false; # required by EasyAuth for offline players
+        enforce-secure-profile = false; 
         white-list = true;
         enforce-whitelist = true;
       };
