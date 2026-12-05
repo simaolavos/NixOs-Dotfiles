@@ -30,7 +30,7 @@ in
 
     accounts."me@sslavos.com" = {
       hashedPasswordFile = config.age.secrets.mail-password-hash.path;
-      aliases = [ "postmaster@sslavos.com" "simaolavos@sslavos.com" ];
+      aliases = [ "postmaster@sslavos.com" "simaolavos@sslavos.com" "announcements@sslavos.com" ];
     };
 
     accounts."spam@sslavos.com" = {
@@ -48,7 +48,25 @@ in
     # Keeps postfix from picking CRAM-MD5 when a relay offers it.
     smtp_sasl_mechanism_filter = "plain, login";
     smtp_tls_security_level = lib.mkForce "encrypt";
+    # tarnished (Tailscale) sends IST Notifier's emails as announcements@ without a login.
+    mynetworks = [ "127.0.0.0/8" "[::1]/128" "100.103.157.49/32" ];
   };
+
+  # Local to rspamd as well, so tarnished's mail is DKIM-signed and not greylisted.
+  services.rspamd.locals."options.inc".text = ''
+    local_addrs = [ "127.0.0.0/8", "::1/128", "100.103.157.49/32" ];
+  '';
+  # Its host-name checks count a Tailscale address with no reverse DNS as spam.
+  services.rspamd.locals."settings.conf".text = ''
+    tarnished {
+      priority = high;
+      ip = "100.103.157.49";
+      apply {
+        groups_disabled = ["hfilter"];
+        symbols_disabled = ["RDNS_NONE", "AUTH_NA"];
+      }
+    }
+  '';
 
   # Served directly from the home IP (DNS-only A record), like photos.
   services.roundcube = {
